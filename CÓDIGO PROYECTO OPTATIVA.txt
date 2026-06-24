@@ -1,0 +1,204 @@
+
+import pandas as pd
+import matplotlib.pyplot as plt
+
+# 1. Leer el archivo CSV unificado
+archivo = "Resumen_Generacion_Diaria csv.csv"
+df = pd.read_csv(archivo)
+
+# 2. Cálculos mensuales de rendimiento
+monthly_total_mwh = df['Total_Generacion_MWh'].sum()
+monthly_water_m3 = df['Volumen_Agua_m3'].sum()
+kwh_per_m3 = (monthly_total_mwh * 1000) / monthly_water_m3
+
+# 3. Configuración de la figura con 2 subgráficos
+fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(12, 12))
+
+# ==========================================================
+# GRÁFICA 1: Promedio de Generación Diaria (MW)
+# ==========================================================
+color1 = 'tab:blue'
+ax1.set_xlabel('Día (Enero 2026)', fontsize=12)
+ax1.set_ylabel('Promedio de Generación (MW)', color=color1, fontsize=12)
+ax1.bar(df['Dia'], df['Promedio_Generacion_MW'], color=color1, alpha=0.7)
+ax1.tick_params(axis='y', labelcolor=color1)
+ax1.set_title('1. Promedio de Generación Diaria (MW)', fontsize=14, fontweight='bold')
+ax1.grid(axis='y', linestyle='--', alpha=0.7)
+ax1.set_xticks(df['Dia']) # Asegura que aparezcan todos los días en el eje X
+
+# ==========================================================
+# GRÁFICA 2: Generación Total Mensual según Metros Cúbicos
+# ==========================================================
+color2_gen = 'tab:red'
+color2_agua = 'tab:cyan'
+
+ax2.set_xlabel('Día (Enero 2026)', fontsize=12)
+ax2.set_ylabel('Total Generación (MWh)', color=color2_gen, fontsize=12)
+line1 = ax2.plot(df['Dia'], df['Total_Generacion_MWh'], color=color2_gen, marker='o', linewidth=2, label='Generación Total (MWh)')
+ax2.tick_params(axis='y', labelcolor=color2_gen)
+ax2.set_xticks(df['Dia'])
+
+# Crear el segundo eje Y para el Agua
+ax3 = ax2.twinx()
+ax3.set_ylabel('Volumen de Agua (m³)', color=color2_agua, fontsize=12)
+line2 = ax3.plot(df['Dia'], df['Volumen_Agua_m3'], color=color2_agua, marker='s', linewidth=2, linestyle='dashed', label='Volumen de Agua (m³)')
+ax3.tick_params(axis='y', labelcolor=color2_agua)
+
+# Unificar leyendas
+lines = line1 + line2
+labels = [l.get_label() for l in lines]
+ax2.legend(lines, labels, loc='upper left')
+
+# Título con el rendimiento calculado
+ax2.set_title(f'2. Generación Total Mensual vs. Metros Cúbicos de Agua Ingresados\n(Rendimiento del mes: {kwh_per_m3:.4f} kWh por m³)', fontsize=14, fontweight='bold')
+ax2.grid(axis='x', linestyle='--', alpha=0.7)
+
+# Ajustar el diseño y mostrar
+fig.tight_layout(pad=3.0)
+plt.show()
+import pandas as pd
+import matplotlib.pyplot as plt
+import ipywidgets as widgets
+from IPython.display import display
+
+# 1. Leer los datos (Asegúrate de que el CSV esté subido)
+archivo = "Resumen_Generacion_Diaria csv.csv"
+df = pd.read_csv(archivo)
+
+# 2. Calcular el rendimiento base (MWh por cada m³ de agua)
+monthly_total_mwh = df['Total_Generacion_MWh'].sum()
+monthly_water_m3 = df['Volumen_Agua_m3'].sum()
+kwh_per_m3 = (monthly_total_mwh * 1000) / monthly_water_m3
+mwh_per_m3 = kwh_per_m3 / 1000  # Factor de conversión directo a MWh
+
+# 3. Función que actualiza la gráfica basándose en el slider
+def simular_generacion(multiplicador_caudal):
+    # Crear un DataFrame temporal con los valores simulados
+    df_sim = df.copy()
+    df_sim['Agua_Simulada_m3'] = df_sim['Volumen_Agua_m3'] * multiplicador_caudal
+    df_sim['MWh_Simulado'] = df_sim['Agua_Simulada_m3'] * mwh_per_m3
+    
+    # Configurar la gráfica
+    fig, ax1 = plt.subplots(figsize=(12, 6))
+    
+    color1 = 'tab:red'
+    ax1.set_xlabel('Día (Enero 2026)', fontsize=12)
+    ax1.set_ylabel('Total Generación Simulada (MWh)', color=color1, fontsize=12)
+    ax1.plot(df_sim['Dia'], df_sim['MWh_Simulado'], color=color1, marker='o', linewidth=2, label='Generación (MWh)')
+    ax1.tick_params(axis='y', labelcolor=color1)
+    ax1.set_xticks(df_sim['Dia'])
+    
+    color2 = 'tab:cyan'
+    ax2 = ax1.twinx()
+    ax2.set_ylabel('Volumen de Agua Simulado (m³)', color=color2, fontsize=12)
+    ax2.plot(df_sim['Dia'], df_sim['Agua_Simulada_m3'], color=color2, marker='s', linestyle='dashed', linewidth=2, label='Caudal (m³)')
+    ax2.tick_params(axis='y', labelcolor=color2)
+    
+    # Título dinámico mostrando el porcentaje
+    plt.title(f'Simulación de Generación: Caudal al {multiplicador_caudal*100:.0f}% del original\n(Rendimiento: {kwh_per_m3:.4f} kWh/m³)', fontsize=14, fontweight='bold')
+    plt.grid(axis='x', linestyle='--', alpha=0.7)
+    
+    fig.tight_layout()
+    plt.show()
+
+# 4. Crear el control interactivo (Slider)
+print("Desliza la barra para simular incrementos o reducciones en el volumen de agua:")
+slider_caudal = widgets.FloatSlider(
+    value=1.0,           # Valor inicial (100% del caudal original)
+    min=0.1,             # Valor mínimo (10% del caudal original)
+    max=3.0,             # Valor máximo (300% del caudal original)
+    step=0.1,            # Saltos de 10%
+    description='Variación Caudal:',
+    style={'description_width': 'initial'},
+    layout=widgets.Layout(width='500px'),
+    continuous_update=False # Actualiza la gráfica solo al soltar el clic
+)
+
+# 5. Ejecutar la interactividad
+widgets.interact(simular_generacion, multiplicador_caudal=slider_caudal);
+import pandas as pd
+import matplotlib.pyplot as plt
+import ipywidgets as widgets
+from IPython.display import display
+
+# 1. Leer los datos (Asegúrate de que el CSV esté subido)
+archivo = "Resumen_Generacion_Diaria csv.csv"
+df = pd.read_csv(archivo)
+
+# 2. Calcular el rendimiento base original
+monthly_total_mwh = df['Total_Generacion_MWh'].sum()
+monthly_water_m3 = df['Volumen_Agua_m3'].sum()
+kwh_per_m3 = (monthly_total_mwh * 1000) / monthly_water_m3
+
+# 3. Función que actualiza ambas gráficas basándose en el slider
+def simular_generacion(multiplicador_caudal):
+    # Crear un DataFrame temporal con todos los valores simulados
+    df_sim = df.copy()
+    df_sim['Agua_Simulada_m3'] = df_sim['Volumen_Agua_m3'] * multiplicador_caudal
+    df_sim['MWh_Simulado'] = df_sim['Total_Generacion_MWh'] * multiplicador_caudal
+    df_sim['MW_Simulado'] = df_sim['Promedio_Generacion_MW'] * multiplicador_caudal
+
+    # Calcular totales y promedios del mes para mostrarlos en los títulos
+    promedio_mensual_mw = df_sim['MW_Simulado'].mean()
+    total_mensual_mwh = df_sim['MWh_Simulado'].sum()
+
+    # Configurar la figura con 2 subgráficos
+    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(12, 12))
+
+    # ==========================================================
+    # GRÁFICA 1: Promedio de Generación Diaria (MW) Simulado
+    # ==========================================================
+    color1 = 'tab:blue'
+    ax1.set_xlabel('Día (Enero 2026)', fontsize=12)
+    ax1.set_ylabel('Promedio de Generación (MW)', color=color1, fontsize=12)
+    ax1.bar(df_sim['Dia'], df_sim['MW_Simulado'], color=color1, alpha=0.7)
+    ax1.tick_params(axis='y', labelcolor=color1)
+    ax1.set_title(f'1. Promedio Diaria Simulado (Media del mes: {promedio_mensual_mw:.2f} MW)', fontsize=14, fontweight='bold')
+    ax1.grid(axis='y', linestyle='--', alpha=0.7)
+    ax1.set_xticks(df_sim['Dia'])
+
+    # ==========================================================
+    # GRÁFICA 2: MWh vs m3 Simulados
+    # ==========================================================
+    color2_gen = 'tab:red'
+    color2_agua = 'tab:cyan'
+
+    ax2.set_xlabel('Día (Enero 2026)', fontsize=12)
+    ax2.set_ylabel('Total Generación (MWh)', color=color2_gen, fontsize=12)
+    line1 = ax2.plot(df_sim['Dia'], df_sim['MWh_Simulado'], color=color2_gen, marker='o', linewidth=2, label='Generación (MWh)')
+    ax2.tick_params(axis='y', labelcolor=color2_gen)
+    ax2.set_xticks(df_sim['Dia'])
+
+    # Crear el segundo eje Y para el Agua
+    ax3 = ax2.twinx()
+    ax3.set_ylabel('Volumen de Agua Simulado (m³)', color=color2_agua, fontsize=12)
+    line2 = ax3.plot(df_sim['Dia'], df_sim['Agua_Simulada_m3'], color=color2_agua, marker='s', linewidth=2, linestyle='dashed', label='Agua (m³)')
+    ax3.tick_params(axis='y', labelcolor=color2_agua)
+
+    # Unificar leyendas
+    lines = line1 + line2
+    labels = [l.get_label() for l in lines]
+    ax2.legend(lines, labels, loc='upper left')
+
+    # Título dinámico
+    ax2.set_title(f'2. Generación Total vs. Agua Simulada (Caudal al {multiplicador_caudal*100:.0f}%)\nGeneración Total del Mes: {total_mensual_mwh:.2f} MWh', fontsize=14, fontweight='bold')
+    ax2.grid(axis='x', linestyle='--', alpha=0.7)
+
+    fig.tight_layout(pad=3.0)
+    plt.show()
+
+# 4. Crear el control interactivo (Slider)
+print("Desliza la barra para simular incrementos o reducciones en el caudal de agua:")
+slider_caudal = widgets.FloatSlider(
+    value=1.0,           # Valor inicial (100% del caudal original)
+    min=0.1,             # Valor mínimo (10% del caudal original)
+    max=3.0,             # Valor máximo (300% del caudal original)
+    step=0.1,            # Saltos de 10%
+    description='Variación Caudal:',
+    style={'description_width': 'initial'},
+    layout=widgets.Layout(width='500px'),
+    continuous_update=False # Actualiza la gráfica al soltar el clic para evitar lag
+)
+
+# 5. Ejecutar la interactividad
+widgets.interact(simular_generacion, multi
